@@ -229,3 +229,28 @@ html:not(.live):not(.calm) .fallback { display: block; position: absolute; right
 .phone .line p, .phone .intro { text-shadow: none; }
 .phone .crop img { animation: none !important; scale: 1; }
 .phone .neon { animation: none; }
+/* Phones: every moving text sits on its own layer, is drawn once, and only fades or slides */
+.phone .line, .phone h1, .phone h1 span, .phone .intro, .phone .name, .phone .twins h2 span, .phone .twins p, .phone .secret, .phone .bar .ask, .phone [data-words], .phone .rise { will-change: transform, opacity; }
+.phone .page h1 { will-change: auto; }
+.phone.live .line { visibility: visible; opacity: 0; transform: translate3d(0, 28px, 0); transition: opacity .28s linear, transform .5s var(--out); }
+.phone.live .line.on { opacity: 1; transform: none; }
+.phone.live .lines::before { opacity: 0; will-change: opacity; transition: opacity .3s linear; }
+.phone.live .lines.on::before { opacity: 1; }
+.phone.live .cook h1, .phone.live .cook .intro { transition: opacity .3s linear, transform .6s var(--out); }
+.phone.live .gone h1 { opacity: 0; transform: translate3d(-22vw, 0, 0); }
+.phone.live .gone .intro { opacity: 0; transform: translate3d(0, 40px, 0); pointer-events: none; }
+.phone.live [data-words] { opacity: 0; transform: translate3d(0, 40px, 0); transition: opacity .5s linear, transform .7s var(--out); }
+.phone.live [data-words].in { opacity: 1; transform: none; }
+.phone.live .name { transform: translate3d(0, 8vh, 0); }
+.phone.live .name.on { transform: none; }
+.phone .secret .neon { transform: none; text-shadow: 0 0 .35em #ff4d1f; }
+.phone .bar .stage::before { opacity: .3; }
+.phone .room { transform-style: flat; transform: scale(calc(1 + var(--z) * 1.6)); }
+.phone .door { will-change: transform; transform: perspective(1400px) rotateY(calc(clamp(0, var(--p) * 2.7, 1) * -112deg)); }
+.phone .secret { --s: clamp(0, (var(--p) - .42) * 6, 1); }
+/* Phones: one solid picture per scene, with only text on top */
+.phone:not(.no3d) .cook .stage { background: var(--char); }
+.phone:not(.no3d) .cook .lines::before, .phone:not(.no3d) .cook .intro::before { display: none; }
+.phone .cook h1 { z-index: 1; }
+.phone .bar .stage::before { display: none; }
+.phone .within .room, .phone .within .ask { visibility: hidden; }

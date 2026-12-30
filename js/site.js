@@ -29,6 +29,7 @@
   // Split headings into words so they can rise one after another
   $$('[data-words]').forEach(function (el) {
     var text = el.textContent.trim(); el.setAttribute('aria-label', text); if (!/^H\d$/.test(el.tagName)) el.setAttribute('role', 'text');
+    if (phone) return; // phones move the whole line instead of each word
     el.innerHTML = text.split(/\s+/).map(function (w, i) { return '<span class="w" aria-hidden="true"><i style="--i:' + i + '">' + w + '</i></span>'; }).join(' ');
   });
   var seen = new IntersectionObserver(function (list) {
@@ -45,10 +46,18 @@
   });
 
   var lines = $$('.cook .line').map(function (el) { return { el: el, a: +el.dataset.from, b: +el.dataset.to }; });
+  var cookStage = $('.cook .stage');
   var pours = $$('.salsa .pour'), names = $$('.salsa .name'), cookP = 0;
   var run = {
     cook: function (p) {
       cookP = p;
+      if (phone) { // Phones: just say which caption is on; the browser fades it without redrawing the text
+        var on = -1; lines.forEach(function (l, i) { if (p > l.a && (p < l.b - .02 || l.b >= 1)) on = i; });
+        if (on !== lines.on) { lines.on = on; lines.forEach(function (l, i) { l.el.classList.toggle('on', i === on); }); }
+        if (trompo) trompo.shade = p < .03 || on > -1 ? 1 : 0;
+        if ((p > .03) !== lines.gone) { lines.gone = p > .03; cookStage.classList.toggle('gone', lines.gone); }
+        return;
+      }
       lines.forEach(function (l) {
         var i = ease(l.a, l.a + .035, p), o = l.b >= 1 ? 0 : ease(l.b - .035, l.b, p), k = i + o * 2; if (k === l.k) return; l.k = k;
         l.el.style.opacity = i * (1 - o); l.el.style.transform = 'translate3d(0,' + ((1 - i) * 70 - o * 70) + 'px,0)'; l.el.style.visibility = i * (1 - o) < .01 ? 'hidden' : 'visible';
@@ -61,7 +70,7 @@
     }
   };
   // Positions are measured once and again only when the layout changes, never while scrolling
-  var scenes = $$('.scene').map(function (el) { return { el: el, stage: $('.stage', el), id: el.dataset.scene, p: -1, css: -1, most: el.dataset.scene === 'cook' ? .24 : 1 }; });
+  var scenes = $$('.scene').map(function (el) { return { el: el, stage: $('.stage', el), id: el.dataset.scene, p: -1, css: -1, most: el.dataset.scene === 'cook' ? (phone ? 0 : .24) : 1 }; });
   var bar = $('.top'), lastY = 0, hidden = false, smooth = 0, start = performance.now(), then = start, slow = 0, count = 0, width = 0;
   function measure() {
     var y = scrollY; scenes.forEach(function (s) { var r = s.el.getBoundingClientRect(); s.top = r.top + y; s.h = r.height; s.vh = s.stage.offsetHeight; });
@@ -80,6 +89,7 @@
       if (Math.abs(p - s.p) < .0002) return; s.p = p;
       var c = Math.min(p, s.most); if (c !== s.css) { s.css = c; s.stage.style.setProperty('--p', c.toFixed(4)); }
       if (run[s.id]) run[s.id](p);
+      if (phone && s.id === 'bar' && (p > .62) !== s.within) { s.within = p > .62; s.stage.classList.toggle('within', s.within); }
     });
     if (Math.abs(y - lastY) > 6) { var h = y > lastY && y > 300; if (h !== hidden) { hidden = h; bar.classList.toggle('hide', h); } lastY = y; }
     if (trompo && scenes[0].live) {
@@ -91,4 +101,16 @@
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);
+
+  // Add ?speed to the address to see how smoothly each scene runs on this device
+  if (/[?&]speed/.test(location.search)) {
+    var box = document.createElement('pre'), stats = {}, last = 0; document.body.appendChild(box);
+    box.style.cssText = 'position:fixed;left:8px;bottom:84px;z-index:99;margin:0;padding:8px 10px;background:#000;color:#fff;font:14px/1.4 monospace;pointer-events:none';
+    (function tick(now) {
+      var s = scenes.filter(function (s) { return s.live; })[0], k = s ? s.id : 'other', d = now - last; last = now;
+      if (now > 3000 && d > 0 && d < 1000) { var q = stats[k] = stats[k] || { n: 0, t: 0, slow: 0 }; q.n++; q.t += d; if (d > 34) q.slow++; }
+      if (Math.floor(now / 500) !== Math.floor((now - d) / 500)) box.textContent = Object.keys(stats).map(function (k) { var q = stats[k]; return k + ': ' + Math.round(1000 * q.n / q.t) + ' fps, ' + q.slow + ' slow'; }).join('\n') + '\n3D ' + canvas.width + 'px';
+      requestAnimationFrame(tick);
+    })(performance.now());
+  }
 })();

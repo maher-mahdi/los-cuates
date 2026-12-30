@@ -42,10 +42,24 @@
   }
 
   function create(canvas, lite) {
-    var gl = new T.WebGLRenderer({ canvas: canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
+    var gl = new T.WebGLRenderer({ canvas: canvas, antialias: true, alpha: !lite, powerPreference: 'high-performance' });
     gl.outputColorSpace = T.SRGBColorSpace; gl.toneMapping = T.ACESFilmicToneMapping; gl.toneMappingExposure = 1.15;
     var scene = new T.Scene(), cam = new T.PerspectiveCamera(30, 1, .1, 60);
 
+    // On phones the background glow and the dark fade behind the text are part of this picture.
+    // Stacking them as see-through page layers made Safari lag whenever text appeared.
+    var shade = { value: 1 }, glowK = { value: 1 };
+    if (lite) {
+      gl.setClearColor(0x160705, 1);
+      var clip = 'varying vec2 u;void main(){u=uv;gl_Position=vec4(position.xy,0.,1.);}';
+      var back = new T.Mesh(new T.PlaneGeometry(2, 2), new T.ShaderMaterial({ depthTest: false, depthWrite: false, toneMapped: false, uniforms: { k: glowK }, vertexShader: clip,
+        fragmentShader: 'varying vec2 u;uniform float k;void main(){float d=length((u-vec2(.45,.47))*vec2(1.,1.15));vec3 c=mix(vec3(.365,.086,.04),vec3(.17,.047,.024),smoothstep(0.,.42,d));c=mix(c,vec3(.086,.027,.02),smoothstep(.3,.72,d));gl_FragColor=vec4(c,1.);}' }));
+      back.renderOrder = -10; back.frustumCulled = false; scene.add(back);
+      var fg = new T.PlaneGeometry(2, 1.05); fg.translate(0, -.475, 0);
+      var front = new T.Mesh(fg, new T.ShaderMaterial({ depthTest: false, depthWrite: false, transparent: true, toneMapped: false, uniforms: { k: shade }, vertexShader: clip,
+        fragmentShader: 'varying vec2 u;uniform float k;void main(){gl_FragColor=vec4(.086,.027,.02,k*.96*(1.-smoothstep(.3,1.,u.y)));}' }));
+      front.renderOrder = 50; front.frustumCulled = false; scene.add(front);
+    }
     var meat = new T.Texture(); meat.colorSpace = T.SRGBColorSpace; meat.wrapS = meat.wrapT = T.MirroredRepeatWrapping; meat.anisotropy = 4;
     var img = new Image(); img.onload = function () { meat.image = img; meat.needsUpdate = true; api.dirty = true; if (api.ready) api.ready(); }; img.src = window.MEAT;
     function skin(o, bump) {
@@ -156,7 +170,7 @@
     var A = new T.Vector3(), B = new T.Vector3();
 
     var api = {
-      dirty: true,
+      dirty: true, shade: 1,
       resize: function () {
         var w = canvas.clientWidth, h = canvas.clientHeight; if (!w || (w === w0 && h === h0)) return;
         w0 = w; h0 = h; wide = w / h > 1; gl.setPixelRatio(ratio); gl.setSize(w, h, false);
@@ -213,6 +227,7 @@
           }
           g.mesh.instanceMatrix.needsUpdate = true; g.done = p > .985 ? w0 : 0;
         });
+        shade.value += (api.shade - shade.value) * .16;
         gl.render(scene, cam); api.dirty = false;
       }
     };
