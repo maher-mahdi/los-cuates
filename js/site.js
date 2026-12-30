@@ -13,8 +13,10 @@
     if (th.textContent === day) { th.parentNode.className = 'today'; th.insertAdjacentHTML('beforeend', ' <small>Today</small>'); }
   });
 
+  var phone = matchMedia('(pointer: coarse)').matches || innerWidth < 761;
+  if (phone) root.classList.add('phone');
   var canvas = $('#trompo'), trompo = null;
-  try { trompo = window.Trompo.create(canvas); } catch (e) { root.classList.add('no3d'); }
+  try { trompo = window.Trompo.create(canvas, phone); } catch (e) { root.classList.add('no3d'); }
 
   if (calm) { // No scroll scenes: one still picture, everything readable
     root.classList.add('calm');
@@ -48,30 +50,43 @@
     cook: function (p) {
       cookP = p;
       lines.forEach(function (l) {
-        var i = ease(l.a, l.a + .035, p), o = l.b >= 1 ? 0 : ease(l.b - .035, l.b, p);
+        var i = ease(l.a, l.a + .035, p), o = l.b >= 1 ? 0 : ease(l.b - .035, l.b, p), k = i + o * 2; if (k === l.k) return; l.k = k;
         l.el.style.opacity = i * (1 - o); l.el.style.transform = 'translate3d(0,' + ((1 - i) * 70 - o * 70) + 'px,0)'; l.el.style.visibility = i * (1 - o) < .01 ? 'hidden' : 'visible';
       });
     },
     salsa: function (p) {
       var x = p * 4, cur = Math.min(3, Math.floor(x + .35));
-      pours.forEach(function (el, i) { el.style.transform = 'translate3d(0,' + (i ? 112 * (1 - ease(i - .55, i + .15, x)) : 0) + '%,0)'; });
-      names.forEach(function (el, i) { el.classList.toggle('on', i === cur); });
+      pours.forEach(function (el, i) { var v = i ? 112 * (1 - ease(i - .55, i + .15, x)) : 0; if (el._v !== v) { el._v = v; el.style.transform = 'translate3d(0,' + v + '%,0)'; } });
+      if (cur !== names.cur) { names.cur = cur; names.forEach(function (el, i) { el.classList.toggle('on', i === cur); }); }
     }
   };
-  var scenes = $$('.scene').map(function (el) { return { el: el, id: el.dataset.scene, p: -1 }; }), smooth = 0, start = performance.now();
-  var bar = $('.top'), lastY = 0;
+  // Positions are measured once and again only when the layout changes, never while scrolling
+  var scenes = $$('.scene').map(function (el) { return { el: el, stage: $('.stage', el), id: el.dataset.scene, p: -1, css: -1, most: el.dataset.scene === 'cook' ? .24 : 1 }; });
+  var bar = $('.top'), lastY = 0, hidden = false, smooth = 0, start = performance.now(), then = start, slow = 0, count = 0, width = 0;
+  function measure() {
+    var y = scrollY; scenes.forEach(function (s) { var r = s.el.getBoundingClientRect(); s.top = r.top + y; s.h = r.height; s.vh = s.stage.offsetHeight; });
+    if (trompo) trompo.resize();
+  }
+  measure(); addEventListener('load', measure);
+  if (window.ResizeObserver) new ResizeObserver(measure).observe(document.body);
+  addEventListener('resize', function () { if (innerWidth !== width) { width = innerWidth; measure(); } });
+  if (trompo) trompo.ready = function () { trompo.resize(); trompo.warm(); };
 
   function frame(now) {
     if (lenis) lenis.raf(now);
-    var vh = innerHeight, y = scrollY;
+    var y = scrollY, dt = Math.min(100, now - then); then = now;
     scenes.forEach(function (s) {
-      var r = s.el.getBoundingClientRect(), p = clamp(-r.top / Math.max(1, r.height - vh)); s.live = r.top < vh && r.bottom > 0;
-      if (Math.abs(p - s.p) > .0002) { s.p = p; s.el.style.setProperty('--p', p.toFixed(4)); if (run[s.id]) run[s.id](p); }
+      s.live = s.top < y + s.vh * 1.2 && s.top + s.h > y; var p = clamp((y - s.top) / Math.max(1, s.h - s.vh));
+      if (Math.abs(p - s.p) < .0002) return; s.p = p;
+      var c = Math.min(p, s.most); if (c !== s.css) { s.css = c; s.stage.style.setProperty('--p', c.toFixed(4)); }
+      if (run[s.id]) run[s.id](p);
     });
-    if (Math.abs(y - lastY) > 6) { bar.classList.toggle('hide', y > lastY && y > 300); lastY = y; }
+    if (Math.abs(y - lastY) > 6) { var h = y > lastY && y > 300; if (h !== hidden) { hidden = h; bar.classList.toggle('hide', h); } lastY = y; }
     if (trompo && scenes[0].live) {
-      smooth += (cookP - smooth) * .14; if (Math.abs(cookP - smooth) < .0004) smooth = cookP;
-      trompo.resize(); trompo.draw(smooth, (now - start) / 1000);
+      // Catch up by elapsed time, so it feels the same at any frame rate; tighter to the finger on phones
+      smooth += (cookP - smooth) * (1 - Math.exp(-dt / (phone ? 45 : 110))); if (Math.abs(cookP - smooth) < .0004) smooth = cookP;
+      trompo.draw(smooth, (now - start) / 1000);
+      if (now - start > 2500 && dt < 100) { slow += dt; if (++count === 45) { if (slow / count > 21) trompo.lower(); slow = count = 0; } }
     }
     requestAnimationFrame(frame);
   }

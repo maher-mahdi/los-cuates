@@ -222,3 +222,10 @@ html:not(.live) .bar .ask, html:not(.live) .room { display: none; }
 .no3d h1, .no3d .intro { z-index: 1; }
 @media (min-width: 761px) and (min-aspect-ratio: 1/1) { html:not(.live) h1 { top: 48vh; } }
 html:not(.live):not(.calm) .fallback { display: block; position: absolute; right: 0; top: 0; width: 45%; height: 100vh; object-fit: cover; opacity: .7; }
+.live .stage { contain: strict; }
+.live .pour, .live .pair img, .live .room, .live .line { will-change: transform; }
+/* Phones: skip the effects that cost the most to redraw while scrolling */
+.phone .inside { box-shadow: 0 0 0 1.4vh #7f918d; }
+.phone .line p, .phone .intro { text-shadow: none; }
+.phone .crop img { animation: none !important; scale: 1; }
+.phone .neon { animation: none; }
