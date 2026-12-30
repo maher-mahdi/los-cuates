@@ -71,12 +71,14 @@
   };
   // Positions are measured once and again only when the layout changes, never while scrolling
   var scenes = $$('.scene').map(function (el) { return { el: el, stage: $('.stage', el), id: el.dataset.scene, p: -1, css: -1, most: el.dataset.scene === 'cook' ? (phone ? 0 : .24) : 1 }; });
-  var bar = $('.top'), lastY = 0, hidden = false, smooth = 0, start = performance.now(), then = start, slow = 0, count = 0, width = 0;
+  var bar = $('.top'), lastY = 0, hidden = false, solid = false, smooth = 0, start = performance.now(), then = start, slow = 0, count = 0, width = 0;
   function measure() {
     var y = scrollY; scenes.forEach(function (s) { var r = s.el.getBoundingClientRect(); s.top = r.top + y; s.h = r.height; s.vh = s.stage.offsetHeight; });
     if (trompo) trompo.resize();
   }
   measure(); addEventListener('load', measure);
+  // Get every photo ready before it is scrolled to, so none of them causes a stutter on arrival
+  addEventListener('load', function () { setTimeout(function () { $$('main img:not(.fallback)').forEach(function (i) { i.loading = 'eager'; if (i.decode) i.decode().catch(function () {}); }); }, 600); });
   if (window.ResizeObserver) new ResizeObserver(measure).observe(document.body);
   addEventListener('resize', function () { if (innerWidth !== width) { width = innerWidth; measure(); } });
   if (trompo) trompo.ready = function () { trompo.resize(); trompo.warm(); };
@@ -91,6 +93,7 @@
       if (run[s.id]) run[s.id](p);
       if (phone && s.id === 'bar' && (p > .62) !== s.within) { s.within = p > .62; s.stage.classList.toggle('within', s.within); }
     });
+    if ((y > 120) !== solid) { solid = y > 120; bar.classList.toggle('solid', solid); }
     if (Math.abs(y - lastY) > 6) { var h = y > lastY && y > 300; if (h !== hidden) { hidden = h; bar.classList.toggle('hide', h); } lastY = y; }
     if (trompo && scenes[0].live) {
       // Catch up by elapsed time, so it feels the same at any frame rate; tighter to the finger on phones

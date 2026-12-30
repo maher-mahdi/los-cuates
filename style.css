@@ -254,3 +254,6 @@ html:not(.live):not(.calm) .fallback { display: block; position: absolute; right
 .phone .cook h1 { z-index: 1; }
 .phone .bar .stage::before { display: none; }
 .phone .within .room, .phone .within .ask { visibility: hidden; }
+/* Phones: solid bar once you leave the top, so page text never shows through the logo */
+.phone .top { padding-bottom: .75rem; }
+.phone .top.solid { background: var(--char); }
